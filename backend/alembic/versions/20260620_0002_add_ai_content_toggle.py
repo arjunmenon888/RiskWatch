@@ -17,6 +17,12 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
+    inspector = sa.inspect(op.get_bind())
+    if "games" not in inspector.get_table_names():
+        return
+    existing_columns = {column["name"] for column in inspector.get_columns("games")}
+    if "ai_content_enabled" in existing_columns:
+        return
     op.add_column(
         "games",
         sa.Column("ai_content_enabled", sa.Boolean(), server_default=sa.false(), nullable=False),
@@ -24,4 +30,10 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    inspector = sa.inspect(op.get_bind())
+    if "games" not in inspector.get_table_names():
+        return
+    existing_columns = {column["name"] for column in inspector.get_columns("games")}
+    if "ai_content_enabled" not in existing_columns:
+        return
     op.drop_column("games", "ai_content_enabled")
