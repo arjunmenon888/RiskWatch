@@ -12,13 +12,24 @@ SchemaT = TypeVar("SchemaT", bound=BaseModel)
 logger = logging.getLogger(__name__)
 
 
+class OpenAIGenerationError(RuntimeError):
+    pass
+
+
 def generate_structured(
     schema: type[SchemaT],
     *,
     instructions: str,
     input_text: str,
+    required: bool = False,
 ) -> SchemaT | None:
     if not settings.openai_api_key:
+        if required:
+            raise OpenAIGenerationError("OpenAI generation is enabled, but OPENAI_API_KEY is not configured.")
+        return None
+    if not settings.openai_model.strip():
+        if required:
+            raise OpenAIGenerationError("OpenAI generation is enabled, but OPENAI_MODEL is empty.")
         return None
 
     try:
@@ -38,7 +49,9 @@ def generate_structured(
         if response.output_parsed is None:
             raise RuntimeError("OpenAI returned no structured output.")
         return response.output_parsed
-    except Exception:
+    except Exception as error:
+        if required:
+            raise OpenAIGenerationError("OpenAI could not generate the level content. Please try again.") from error
         if not settings.openai_allow_local_fallback:
             raise
         logger.exception("OpenAI generation failed; using the local fallback generator.")

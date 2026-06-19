@@ -25,6 +25,7 @@ def create_game(
         description=payload.description,
         category=payload.category,
         visibility=payload.visibility,
+        ai_content_enabled=payload.ai_content_enabled,
         status="draft",
     )
     db.add(game)

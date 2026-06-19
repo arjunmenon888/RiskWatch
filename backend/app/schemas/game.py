@@ -12,6 +12,7 @@ class GameBase(BaseModel):
     description: str = Field(default="", max_length=2000)
     category: str = Field(default="General", min_length=2, max_length=80)
     visibility: GameVisibility = "private"
+    ai_content_enabled: bool = False
 
 
 class GameCreate(GameBase):
@@ -24,6 +25,7 @@ class GameUpdate(BaseModel):
     category: str | None = Field(default=None, min_length=2, max_length=80)
     visibility: GameVisibility | None = None
     status: GameStatus | None = None
+    ai_content_enabled: bool | None = None
 
 
 class GameRead(GameBase):

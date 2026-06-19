@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Game } from '../../api/games';
+import { Modal, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Game, updateGame } from '../../api/games';
 import { DashboardCard } from '../../components/DashboardCard';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { RewardBadge } from '../../components/RewardBadge';
@@ -13,6 +13,7 @@ import { LevelGenerationScreen } from './LevelGenerationScreen';
 import { PublishGameScreen } from './PublishGameScreen';
 import { TopicSelectionScreen } from './TopicSelectionScreen';
 import { UploadDocumentScreen } from './UploadDocumentScreen';
+import { useAuth } from '../../store/auth';
 
 type WorkspaceSection = 'upload' | 'topics' | 'blueprint' | 'levels' | 'publish' | 'edit';
 
@@ -46,6 +47,24 @@ export function GameWorkspaceScreen({
 }: GameWorkspaceScreenProps) {
   const [activeSection, setActiveSection] = useState<WorkspaceSection | null>(null);
   const [showDelete, setShowDelete] = useState(false);
+  const [isUpdatingAI, setUpdatingAI] = useState(false);
+  const [aiError, setAIError] = useState<string | null>(null);
+  const { token } = useAuth();
+
+  async function handleAIToggle(enabled: boolean) {
+    if (!token || isUpdatingAI) {
+      return;
+    }
+    setUpdatingAI(true);
+    setAIError(null);
+    try {
+      onGameChange(await updateGame(token, game.id, { ai_content_enabled: enabled }));
+    } catch (error) {
+      setAIError(error instanceof Error ? error.message : 'Could not update AI generation.');
+    } finally {
+      setUpdatingAI(false);
+    }
+  }
 
   if (activeSection === 'edit') {
     return (
@@ -72,6 +91,25 @@ export function GameWorkspaceScreen({
         <Text style={styles.meta}>
           {game.category} / {game.visibility} / Updated {new Date(game.updated_at).toLocaleString()}
         </Text>
+        <View style={styles.aiToggleRow}>
+          <View style={styles.aiToggleCopy}>
+            <Text style={styles.aiToggleTitle}>Create scenarios and questions with AI</Text>
+            <Text style={styles.aiToggleDescription}>
+              {game.ai_content_enabled
+                ? 'OpenAI will generate content until you turn this off.'
+                : 'Local generation is active. Turn this on to use OpenAI.'}
+            </Text>
+          </View>
+          <Switch
+            accessibilityLabel="Create scenarios and questions with AI"
+            disabled={isUpdatingAI}
+            onValueChange={handleAIToggle}
+            trackColor={{ false: colors.cardBorder, true: colors.primaryLight }}
+            thumbColor={game.ai_content_enabled ? colors.primary : colors.white}
+            value={game.ai_content_enabled}
+          />
+        </View>
+        {aiError ? <Text style={styles.aiError}>{aiError}</Text> : null}
       </View>
 
       <DashboardCard title="Game Workspace" accent="purple">
@@ -185,6 +223,38 @@ const styles = StyleSheet.create({
     fontSize: typography.helper,
     fontWeight: '800',
     textTransform: 'capitalize',
+  },
+  aiToggleRow: {
+    alignItems: 'center',
+    backgroundColor: colors.white,
+    borderColor: colors.cardBorder,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: spacing.lg,
+    justifyContent: 'space-between',
+    padding: spacing.md,
+  },
+  aiToggleCopy: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  aiToggleTitle: {
+    color: colors.textPrimary,
+    fontFamily: typography.family,
+    fontSize: typography.body,
+    fontWeight: '900',
+  },
+  aiToggleDescription: {
+    color: colors.textSecondary,
+    fontFamily: typography.family,
+    fontSize: typography.helper,
+  },
+  aiError: {
+    color: colors.danger,
+    fontFamily: typography.family,
+    fontSize: typography.helper,
+    fontWeight: '800',
   },
   workspaceCopy: {
     color: colors.textSecondary,

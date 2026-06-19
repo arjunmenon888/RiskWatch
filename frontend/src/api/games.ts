@@ -11,6 +11,7 @@ export type Game = {
   category: string;
   visibility: GameVisibility;
   status: GameStatus;
+  ai_content_enabled: boolean;
   created_at: string;
   updated_at: string;
 };
@@ -20,6 +21,11 @@ export type GameDraftPayload = {
   description: string;
   category: string;
   visibility: GameVisibility;
+  ai_content_enabled?: boolean;
+};
+
+export type GameUpdatePayload = Partial<GameDraftPayload> & {
+  ai_content_enabled?: boolean;
 };
 
 export async function listGames(token: string): Promise<Game[]> {
@@ -34,7 +40,7 @@ export async function createGame(token: string, payload: GameDraftPayload): Prom
   });
 }
 
-export async function updateGame(token: string, gameId: number, payload: Partial<GameDraftPayload>): Promise<Game> {
+export async function updateGame(token: string, gameId: number, payload: GameUpdatePayload): Promise<Game> {
   return request<Game>(`/creator/games/${gameId}`, {
     method: 'PATCH',
     token,
