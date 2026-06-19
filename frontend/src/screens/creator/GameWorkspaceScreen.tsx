@@ -85,6 +85,10 @@ export function GameWorkspaceScreen({
       <View style={styles.hero}>
         <View style={styles.badges}>
           <RewardBadge label={game.status} tone="cyan" />
+          <RewardBadge
+            label={game.ai_content_enabled ? 'AI Processing' : 'Auto Processing'}
+            tone={game.ai_content_enabled ? 'purple' : 'orange'}
+          />
         </View>
         <Text style={styles.title}>{game.title}</Text>
         <Text style={styles.description}>{game.description || 'No description yet.'}</Text>

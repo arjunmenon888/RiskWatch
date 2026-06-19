@@ -42,6 +42,10 @@ export function CreatorGamesScreen({
             <View style={styles.cardHeader}>
               <View style={styles.badges}>
                 <RewardBadge label={game.status} tone="cyan" />
+                <RewardBadge
+                  label={game.ai_content_enabled ? 'AI Processing' : 'Auto Processing'}
+                  tone={game.ai_content_enabled ? 'purple' : 'orange'}
+                />
               </View>
               <MaterialCommunityIcons color={colors.textMuted} name="chevron-right" size={24} />
             </View>
