@@ -110,7 +110,13 @@ export function LevelGenerationScreen({ game }: LevelGenerationScreenProps) {
     <View style={styles.wrap}>
       <View style={styles.header}>
         <View>
-          <Text style={styles.eyebrow}>Level-by-Level Generation</Text>
+          <View style={styles.modeRow}>
+            <Text style={styles.eyebrow}>Level-by-Level Generation</Text>
+            <RewardBadge
+              label={game.ai_content_enabled ? 'AI Processing' : 'Auto Processing'}
+              tone={game.ai_content_enabled ? 'purple' : 'orange'}
+            />
+          </View>
           <Text style={styles.title}>{game.title}</Text>
           <Text style={styles.copy}>Generate only one level at a time. Approve the current level before creating the next one.</Text>
         </View>
@@ -198,6 +204,12 @@ const styles = StyleSheet.create({
     fontSize: typography.tiny,
     fontWeight: '900',
     textTransform: 'uppercase',
+  },
+  modeRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
   },
   title: {
     color: colors.textPrimary,

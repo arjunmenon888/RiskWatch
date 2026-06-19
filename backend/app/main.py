@@ -79,7 +79,13 @@ def startup() -> None:
 
     try:
         Base.metadata.create_all(bind=engine)
-        with engine.connect() as connection:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "ALTER TABLE games ADD COLUMN IF NOT EXISTS "
+                    "ai_content_enabled BOOLEAN NOT NULL DEFAULT FALSE"
+                )
+            )
             connection.execute(text("SELECT 1"))
         database_connected = True
         logger.info("Database connected successfully")

@@ -11,7 +11,7 @@ from app.models.blueprint import GameBlueprint
 from app.models.document import DocumentChunk
 from app.models.level import GameLevel
 from app.models.topic import Topic
-from app.services.ai.openai_gateway import generate_structured, sampled_chunk_context
+from app.services.ai.openai_gateway import OpenAIGenerationError, generate_structured, sampled_chunk_context
 
 
 @dataclass(frozen=True)
@@ -72,16 +72,21 @@ def generate_level(
     blueprint: GameBlueprint | None,
     source_chunks: list[DocumentChunk],
     previous_levels: list[GameLevel],
+    *,
+    use_openai: bool = False,
 ) -> GeneratedLevel:
-    openai_level = _generate_level_with_openai(
-        topic,
-        sequence_number,
-        blueprint,
-        source_chunks,
-        previous_levels,
-    )
-    if openai_level is not None:
-        return openai_level
+    if use_openai:
+        openai_level = _generate_level_with_openai(
+            topic,
+            sequence_number,
+            blueprint,
+            source_chunks,
+            previous_levels,
+            required=True,
+        )
+        if openai_level is not None:
+            return openai_level
+        raise OpenAIGenerationError("OpenAI did not return usable scenarios and questions. Please try again.")
     return _generate_level_locally(
         topic,
         sequence_number,
@@ -97,8 +102,12 @@ def _generate_level_with_openai(
     blueprint: GameBlueprint | None,
     source_chunks: list[DocumentChunk],
     previous_levels: list[GameLevel],
+    *,
+    required: bool = False,
 ) -> GeneratedLevel | None:
     if not source_chunks:
+        if required:
+            raise OpenAIGenerationError("OpenAI needs source material before it can generate scenarios and questions.")
         return None
     scenario_count, question_count = _counts_for_difficulty(topic.difficulty)
     reward_style = blueprint.reward_style if blueprint else "XP + badges"
@@ -138,12 +147,15 @@ def _generate_level_with_openai(
             + "\n\nSOURCE CHUNKS\n"
             + sampled_chunk_context(source_chunks)
         ),
+        required=required,
     )
     if result is None:
         return None
 
     questions = _normalize_openai_questions(result.questions, sequence_number)
     if len(questions) < 2:
+        if required:
+            raise OpenAIGenerationError("OpenAI did not return enough valid questions. Please try again.")
         return None
     scenarios = [
         {

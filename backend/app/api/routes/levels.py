@@ -22,6 +22,7 @@ from app.schemas.level import (
     RegenerateLevelRequest,
 )
 from app.services.ai.level_generation import generate_level
+from app.services.ai.openai_gateway import OpenAIGenerationError
 
 ai_router = APIRouter(prefix="/api/ai", tags=["ai"])
 levels_router = APIRouter(prefix="/api/games/{game_id}/levels", tags=["levels"])
@@ -51,7 +52,17 @@ def generate_next_level(
         db.scalars(select(DocumentChunk).where(DocumentChunk.id.in_(next_topic.source_chunk_ids)).order_by(DocumentChunk.id.asc()))
     )
     sequence_number = len(existing_levels) + 1
-    generated = generate_level(next_topic, sequence_number, blueprint, source_chunks, existing_levels)
+    try:
+        generated = generate_level(
+            next_topic,
+            sequence_number,
+            blueprint,
+            source_chunks,
+            existing_levels,
+            use_openai=game.ai_content_enabled,
+        )
+    except OpenAIGenerationError as error:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(error)) from error
 
     level = GameLevel(
         game_id=game.id,
@@ -276,7 +287,7 @@ def regenerate_level(
     current_user: Annotated[User, Depends(require_user)],
     db: Annotated[Session, Depends(get_db)],
 ) -> GameLevel:
-    _get_owned_game(game_id, current_user, db)
+    game = _get_owned_game(game_id, current_user, db)
     level = _get_level(game_id, level_id, db)
     if level.locked_from_ai_changes:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Unlock this level before regenerating AI content.")
@@ -289,7 +300,17 @@ def regenerate_level(
         db.scalars(select(DocumentChunk).where(DocumentChunk.id.in_(topic.source_chunk_ids)).order_by(DocumentChunk.id.asc()))
     )
     previous_levels = [item for item in _levels_for_game(game_id, db) if item.id != level.id]
-    generated = generate_level(topic, level.sequence_number, blueprint, source_chunks, previous_levels)
+    try:
+        generated = generate_level(
+            topic,
+            level.sequence_number,
+            blueprint,
+            source_chunks,
+            previous_levels,
+            use_openai=game.ai_content_enabled,
+        )
+    except OpenAIGenerationError as error:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(error)) from error
     _apply_regenerated_section(level, generated, payload.section)
     level.status = "under_review"
     level.generation_context = {
